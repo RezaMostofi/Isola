@@ -23,11 +23,10 @@ Quick reference (see docs/agent-guide.md for the full contract):
   ``state.simulate(move_to, remove)`` applies a turn on a copy.
 """
 
-from agent_api import Agent
-
+from agent_api import Agent, AgentState, Action
 
 class MyAgent(Agent):
-    def make_decision(self, state, action):
+    def make_decision(self, state: AgentState, action: Action):
         # Placeholder: play the first legal turn.  Replace this with your AI.
         actions = state.legal_actions()
         if actions:
