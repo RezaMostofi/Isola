@@ -70,7 +70,7 @@ def _play(config: RunConfig, runners: dict, out, error) -> int:
         try:
             from gui import GuiError, run_gui  # pygame is only needed for the window
 
-            run_gui(match)
+            run_gui(match, delay=config.gui_delay)
         except GuiError as exc:
             error(str(exc))
             return EXIT_ERROR

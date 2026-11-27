@@ -27,6 +27,7 @@ OPTION_HELP = {
     "record_file": "full path of the record file",
     "records_dir": "folder for automatically named records",
     "replay_delay": "seconds between turns in a replay",
+    "gui_delay": "seconds a finished turn stays on the screen in the window",
 }
 
 
@@ -56,6 +57,7 @@ def build_parser(defaults: dict) -> argparse.ArgumentParser:
     parser.add_argument("--record-file", metavar="PATH", default=given, help=OPTION_HELP["record_file"])
     parser.add_argument("--records-dir", metavar="DIR", default=given, help=OPTION_HELP["records_dir"])
     parser.add_argument("--replay-delay", type=float, metavar="SEC", default=given, help=OPTION_HELP["replay_delay"])
+    parser.add_argument("--gui-delay", type=float, metavar="SEC", default=given, help=OPTION_HELP["gui_delay"])
     parser.set_defaults(_defaults=defaults)
     return parser
 
@@ -89,6 +91,8 @@ def resolve(argv, defaults: dict) -> "RunConfig":
         raise UsageError("--no-record and --record-file cannot be used together.")
     if float(values["replay_delay"]) < 0:
         raise UsageError("--replay-delay must not be negative.")
+    if float(values["gui_delay"]) < 0:
+        raise UsageError("--gui-delay must not be negative.")
     if values["replay"]:
         agents = ()
     else:
@@ -112,6 +116,7 @@ def resolve(argv, defaults: dict) -> "RunConfig":
         record_file=values.get("record_file"),
         records_dir=values["records_dir"],
         replay_delay=float(values["replay_delay"]),
+        gui_delay=float(values["gui_delay"]),
     )
 
 
@@ -128,6 +133,7 @@ class RunConfig:
     record_file: Optional[str] = None
     records_dir: str = "records"
     replay_delay: float = 0.8
+    gui_delay: float = 1.0
     extra: dict = field(default_factory=dict)
 
     @property

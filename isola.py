@@ -35,6 +35,8 @@ DEFAULTS = {
     "headless": False,
     "replay": None,
     "replay_delay": 0.8,
+    # seconds a finished turn stays highlighted in the window
+    "gui_delay": 1.0,
 }
 
 

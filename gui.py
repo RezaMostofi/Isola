@@ -194,8 +194,9 @@ def event_color(line: str) -> tuple:
 
 # -------------------------------------------------------------- game window
 class GameWindow:
-    def __init__(self, match, title: str = "Isola"):
+    def __init__(self, match, title: str = "Isola", delay: float = 1.0):
         self.match = match
+        self.delay = max(0.0, float(delay))  # seconds a finished turn stays on the screen
         self.screen = open_window(title)
         self.fonts = {
             "label": load_font(15),
@@ -219,6 +220,17 @@ class GameWindow:
         self.lines.append(event.format())
         self.last_event = event
         self.history.set_lines(self.lines)
+        if self.delay > 0:
+            self.pause(self.delay)
+
+    def pause(self, seconds: float) -> None:
+        """Hold the finished turn on the screen; the window stays responsive."""
+        clock = pygame.time.Clock()
+        end = time.monotonic() + seconds
+        while not self.closing and time.monotonic() < end:
+            self.pump()
+            self.draw()
+            clock.tick(30)
 
     def tick(self, remaining: float) -> bool:
         """Called about every 50 ms while an agent thinks.  True asks to abort the match."""
@@ -320,9 +332,9 @@ class GameWindow:
         pygame.quit()
 
 
-def run_gui(match) -> None:
+def run_gui(match, delay: float = 1.0) -> None:
     """Play ``match`` with a window.  Returns when the window is closed."""
-    window = GameWindow(match)
+    window = GameWindow(match, delay=delay)
     try:
         match.run(on_update=window.on_event, on_tick=window.tick)
         window.show_final()

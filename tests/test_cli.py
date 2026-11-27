@@ -38,19 +38,20 @@ def test_without_options_everything_comes_from_defaults():
     assert (config.rows, config.cols) == (7, 7)
     assert config.time_limit == 3.0 and config.max_no_progress == 30
     assert config.record is True and config.record_file is None and config.records_dir == "records"
-    assert config.replay_delay == 0.8
+    assert config.replay_delay == 0.8 and config.gui_delay == 1.0
 
 
 def test_options_win_over_defaults():
     config = resolve(
         ["--headless", "--agent1", LOOP_AGENT, "--time-limit", "0.5", "--rows", "5", "--cols", "6",
-         "--record-file", "x.json", "--replay-delay", "0.2", "--records-dir", "recs"],
+         "--record-file", "x.json", "--replay-delay", "0.2", "--gui-delay", "1.5", "--records-dir", "recs"],
         defaults(),
     )
     assert config.headless is True
     assert config.agents[0].class_name == "LoopAgent" and config.agents[0].filename == "agents.py"
     assert config.time_limit == 0.5 and (config.rows, config.cols) == (5, 6)
-    assert config.record_file == "x.json" and config.records_dir == "recs" and config.replay_delay == 0.2
+    assert config.record_file == "x.json" and config.records_dir == "recs"
+    assert config.replay_delay == 0.2 and config.gui_delay == 1.5
     assert config.max_no_progress == 30  # not touched
     assert config.agents[1].label == "greedy_agent.py:GreedyAgent"
 
@@ -110,6 +111,7 @@ def test_settings_and_agent_dictionaries():
     (["--cols", "27"], "between 2 and 26"),
     (["--time-limit", "0"], "positive"),
     (["--replay-delay", "-1"], "negative"),
+    (["--gui-delay", "-1"], "negative"),
     (["--max-no-progress", "5"], "Use --help"),  # not a command line option
     (["--rows", "seven"], "Use --help"),
     (["--bogus"], "Use --help"),

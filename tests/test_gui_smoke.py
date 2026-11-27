@@ -123,7 +123,7 @@ def test_game_window_shows_the_game_and_the_result(tmp_path, window_factory):
         [decision((5, 3), (6, 0)), "D4", decision((4, 3), (6, 1))],
         [decision((5, 3), (0, 0)), decision((4, 3), (0, 2))],
     )
-    window = window_factory(GameWindow(match))
+    window = window_factory(GameWindow(match, delay=0.0))
     window.pump()
     window.draw()
     assert window.status_lines() == ["Turn 1  |  Player 1 is thinking  (0.0 s left)"]
@@ -151,7 +151,7 @@ def test_game_window_shows_the_game_and_the_result(tmp_path, window_factory):
 
 def test_closing_the_window_while_an_agent_thinks_aborts_the_match(window_factory):
     match = make_match([decision((5, 3), (6, 0)), "D4"], [decision((5, 3), (0, 0))])
-    window = window_factory(GameWindow(match))
+    window = window_factory(GameWindow(match, delay=0.0))
     ticks = []
 
     def runner_decide(agent_state, time_limit, on_tick=None):
@@ -166,6 +166,36 @@ def test_closing_the_window_while_an_agent_thinks_aborts_the_match(window_factor
     assert ticks == [True]  # the tick asked for the abort
     assert result.reason == rules.REASON_ABORTED and result.turns == 0
     assert window.lines == []
+
+
+def test_the_delay_pauses_after_every_turn(window_factory):
+    match = make_match(
+        [decision((5, 3), (6, 0)), decision((4, 3), (6, 1))],
+        [decision((5, 3), (0, 0)), decision((4, 3), (0, 2))],
+    )
+    window = window_factory(GameWindow(match, delay=0.15))
+    started = time.monotonic()
+    match.run(on_update=window.on_event, on_tick=window.tick)
+    elapsed = time.monotonic() - started
+    assert len(match.events) == 4  # four applied turns, then the scripts run out
+    assert elapsed >= 0.6  # 4 turns x 0.15 s, the moves do not rush by
+    assert elapsed < 10
+    assert not window.closing
+    assert window.history.follow and len(window.lines) == 4
+
+
+def test_closing_the_window_during_the_turn_pause_ends_it_at_once(window_factory):
+    match = make_match(
+        [decision((5, 3), (6, 0)), decision((4, 3), (6, 1))],
+        [decision((5, 3), (0, 0)), decision((4, 3), (0, 2))],
+    )
+    window = window_factory(GameWindow(match, delay=30.0))
+    pygame.event.post(pygame.event.Event(pygame.QUIT))  # the user closes during the pause
+    started = time.monotonic()
+    match.run(on_update=window.on_event, on_tick=window.tick)
+    assert time.monotonic() - started < 5  # no pause waited out the 30 s
+    assert window.closing
+    assert len(window.lines) == 4  # the rest of the match ran on without pauses
 
 
 def test_window_cannot_open_without_a_display(monkeypatch):

@@ -115,6 +115,7 @@ python isola.py --replay records/isola_env_record_20261127_143000.json
 | `--record-file PATH` | `None` | مسیر کامل فایل رکورد |
 | `--records-dir DIR` | `records` | پوشه‌ی رکوردهای خودکار |
 | `--replay-delay SEC` | `0.8` | فاصله‌ی زمانی پخش در Replay |
+| `--gui-delay SEC` | `1.0` | فاصله‌ی زمانی بین حرکت‌ها در پنجره‌ی بازی |
 
 نکته‌ها:
 
