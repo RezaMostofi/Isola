@@ -7,6 +7,7 @@ mode is imported only when it is really needed (see ``gui.py``).
 from __future__ import annotations
 
 import sys
+from contextlib import ExitStack, contextmanager
 from typing import Callable
 
 from agent_loader import AgentLoadError
@@ -35,33 +36,45 @@ def run(config: RunConfig, out: Callable[[str], None] = None, error: Callable[[s
 def run_game(config: RunConfig, out=None, error=None) -> int:
     out = out or _print
     error = error or _print_error
-    runners = {}
     try:
-        for player, spec in enumerate(config.agents, start=1):
-            runner = AgentRunner(spec, player)
+        with started_agents(config.agents) as runners:
+            return _play(config, runners, out, error)
+    except AgentLoadError as exc:
+        error(str(exc))
+        return EXIT_ERROR
+
+
+@contextmanager
+def started_agents(agents, runner_factory=AgentRunner):
+    """Start fresh workers and close them even when startup or gameplay fails."""
+    runners = {}
+    with ExitStack() as cleanup:
+        for player, spec in enumerate(agents, start=1):
+            runner = runner_factory(spec, player)
+            cleanup.callback(runner.close)
             runners[player] = runner
             try:
                 runner.start()
             except AgentLoadError as exc:
-                error(f"Player {player}: {exc}")
-                return EXIT_ERROR
-        return _play(config, runners, out, error)
-    finally:
-        for runner in runners.values():
-            runner.close()
+                raise AgentLoadError(f"Player {player}: {exc}") from exc
+        yield runners
 
 
-def _play(config: RunConfig, runners: dict, out, error) -> int:
-    initial = GameState.initial(config.rows, config.cols)
+def create_match(config: RunConfig, runners: dict) -> Match:
     recorder = None
     if config.record:
+        initial = GameState.initial(config.rows, config.cols)
         recorder = RecordWriter(config.record_path(), config.settings_dict(), config.agents_dict(), initial_state_dict(initial))
         recorder.start()  # reports a problem itself and disables recording
-    match = Match(
+    return Match(
         MatchConfig(config.rows, config.cols, config.time_limit, config.max_no_progress),
         runners,
         recorder,
     )
+
+
+def _play(config: RunConfig, runners: dict, out, error) -> int:
+    match = create_match(config, runners)
     if config.headless:
         out(f"{config.agents[0].label} (P1)  vs  {config.agents[1].label} (P2)  on a {config.rows}x{config.cols} board")
         result = match.run(on_update=lambda event: out(event.format()))
@@ -74,7 +87,7 @@ def _play(config: RunConfig, runners: dict, out, error) -> int:
         except GuiError as exc:
             error(str(exc))
             return EXIT_ERROR
-    result = match.result
+    recorder = match.recorder
     if recorder is not None and not recorder.failed:
         out(f"Record saved to: {recorder.path}")
     return EXIT_OK

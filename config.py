@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import math
 import os
 from dataclasses import dataclass, field
 from typing import Optional
@@ -44,6 +45,7 @@ def build_parser(defaults: dict) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="isola.py",
         description="Isola game environment: play one game between two agents or replay a record.",
+        epilog="Run isola.py tournament --help to manage and run tournaments.",
     )
     given = argparse.SUPPRESS  # only explicit options end up in the namespace
     parser.add_argument("--headless", action="store_true", default=given, help=OPTION_HELP["headless"])
@@ -96,12 +98,9 @@ def resolve(argv, defaults: dict) -> "RunConfig":
     if values["replay"]:
         agents = ()
     else:
-        if not 2 <= int(values["rows"]) <= 26 or not 2 <= int(values["cols"]) <= 26:
-            raise UsageError("--rows and --cols must be between 2 and 26.")
-        if float(values["time_limit"]) <= 0:
-            raise UsageError("--time-limit must be a positive number of seconds.")
-        if int(values["max_no_progress"]) < 1:
-            raise UsageError("DEFAULTS['max_no_progress'] must be at least 1.")
+        validate_match_settings(
+            int(values["rows"]), int(values["cols"]), float(values["time_limit"]), int(values["max_no_progress"])
+        )
         agents = tuple(AgentSpec.parse(values[key]) for key in ("agent1", "agent2"))
 
     return RunConfig(
@@ -118,6 +117,15 @@ def resolve(argv, defaults: dict) -> "RunConfig":
         replay_delay=float(values["replay_delay"]),
         gui_delay=float(values["gui_delay"]),
     )
+
+
+def validate_match_settings(rows: int, cols: int, time_limit: float, max_no_progress: int) -> None:
+    if not 2 <= rows <= 26 or not 2 <= cols <= 26:
+        raise UsageError("--rows and --cols must be between 2 and 26.")
+    if not math.isfinite(time_limit) or time_limit <= 0:
+        raise UsageError("--time-limit must be a finite, positive number of seconds.")
+    if max_no_progress < 1:
+        raise UsageError("DEFAULTS['max_no_progress'] must be at least 1.")
 
 
 @dataclass

@@ -136,8 +136,21 @@ class AgentRunner:
     # --- lifecycle -------------------------------------------------------
     def start(self) -> None:
         """Start the worker process and wait until the agent is loaded."""
-        self._stop_worker()
-        self._drop()
+        try:
+            self._stop_worker()
+        finally:
+            self._drop()
+        try:
+            self._proc, self._conn = self._launch_worker()
+            self._wait_until_ready()
+        except BaseException:
+            try:
+                self._stop_worker()
+            finally:
+                self._drop()
+            raise
+
+    def _launch_worker(self):
         parent_conn, child_conn = self._ctx.Pipe(duplex=True)
         proc = self._ctx.Process(
             target=_worker_main,
@@ -145,15 +158,14 @@ class AgentRunner:
             daemon=True,
             name=f"isola-agent-p{self.player}-{self.name}",
         )
-        proc.start()
-        child_conn.close()
-        self._proc, self._conn = proc, parent_conn
         try:
-            self._wait_until_ready()
+            proc.start()
         except BaseException:
-            self._stop_worker()
-            self._drop()
+            parent_conn.close()
             raise
+        finally:
+            child_conn.close()
+        return proc, parent_conn
 
     def close(self) -> None:
         """Stop the worker process."""
@@ -164,8 +176,10 @@ class AgentRunner:
                     self._proc.join(0.5)
             except Exception:
                 pass
-        self._stop_worker()
-        self._drop()
+        try:
+            self._stop_worker()
+        finally:
+            self._drop()
 
     def is_alive(self) -> bool:
         return self._proc is not None and self._proc.is_alive()
@@ -183,6 +197,7 @@ class AgentRunner:
             self._ensure_worker()
         except AgentLoadError as exc:
             return DecisionOutcome(KIND_CRASHED, error_type="AgentLoadError", message=str(exc))
+        started = time.monotonic()
         try:
             self._conn.send(("state", agent_state))
         except (OSError, EOFError) as exc:

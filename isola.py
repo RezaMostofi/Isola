@@ -3,6 +3,7 @@
     python isola.py                    play one game with a window
     python isola.py --headless          ... printed on the console
     python isola.py --replay RECORD    show a saved record again
+    python isola.py tournament --help manage and run tournaments
 
 Students only write ``MyAgent`` in ``agent.py``; see docs/README.md for
 everything else.  Edit DEFAULTS below to change the standard setup; options
@@ -44,6 +45,10 @@ def main(argv=None, defaults=None) -> int:
     """Run the program; returns the exit code (0 ok, 1 error, 2 usage)."""
     defaults = DEFAULTS if defaults is None else defaults
     argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["tournament"]:
+        from tournament import run_cli
+
+        return run_cli(argv[1:], defaults)
     try:
         run_config = config_module.resolve(argv, defaults)
     except config_module.UsageError as exc:
